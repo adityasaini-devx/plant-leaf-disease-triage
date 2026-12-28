@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plant Leaf Disease Triage</title>
+    <style>
+      :root {
+        --bg: #080d0b;
+        --bg-grid: rgba(45, 212, 143, 0.045);
+        --card: #0f1714;
+        --card-elev: #15211c;
+        --text: #e7f1ec;
+        --muted: #8fa399;
+        --border: #22352d;
+        --border-bright: #325245;
+        --accent: #22c57e;
+        --accent-hover: #18a567;
+        --accent-glow: rgba(34, 197, 126, 0.22);
+        --ok-bg: rgba(34, 197, 126, 0.14);
+        --ok-text: #5eead4;
+        --warn-bg: rgba(245, 158, 11, 0.15);
+        --warn-text: #fcd34d;
+        --err-bg: rgba(239, 68, 68, 0.15);
+        --err-text: #fca5a5;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(circle at 50% -10%, rgba(34, 197, 126, 0.12), transparent 55%),
+          linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+        background-size: 100% 100%, 28px 28px, 28px 28px;
+        color: var(--text);
+        min-height: 100vh;
+        padding: 2rem 1rem 3rem;
+      }
+
+      .container {
+        max-width: 840px;
+        margin: 0 auto;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+      header h1 {
+        margin: 0 0 0.35rem;
+        font-size: 1.8rem;
+        letter-spacing: -0.02em;
+      }
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.38rem 0.75rem;
+        border-radius: 999px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #64748b;
+      }
+      .status-pill.online .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+      .status-pill.waking .dot { background: #f59e0b; }
+      .status-pill.offline .dot { background: #ef4444; }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1.25rem;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+
+      .api-bar {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+      .api-bar input {
+        flex: 1;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 0.55rem 0.8rem;
+        font-size: 0.84rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .api-bar input:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+      .api-bar button {
+        background: var(--card-elev);
+        color: var(--text);
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.85rem;
+        font-size: 0.82rem;
+      }
+      .api-bar button:hover { border-color: var(--border-bright); }
+
+      .dropzone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        border: 1.5px dashed var(--border-bright);
+        border-radius: 12px;
+        padding: 1.85rem 1rem;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+        background: rgba(8, 13, 11, 0.55);
+      }
+      .dropzone:hover, .dropzone.dragover {
+        border-color: var(--accent);
+        background: rgba(34, 197, 126, 0.06);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+      }
+      .dropzone strong { font-size: 1rem; }
+      .dropzone span { font-size: 0.85rem; color: var(--muted); }
+      #fileInput { display: none; }
+
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        margin-top: 1rem;
+      }
+      button {
+        border: none;
+        border-radius: 10px;
+        padding: 0.72rem 1.2rem;
+        font-size: 0.94rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, opacity 0.15s, border-color 0.15s;
+      }
+      #predictBtn {
+        flex: 1;
+        background: var(--accent);
+        color: #05110b;
+      }
+      #predictBtn:hover:not(:disabled) { background: var(--accent-hover); }
+      #predictBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+      #clearBtn {
+        background: var(--card-elev);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      #clearBtn:hover { border-color: var(--border-bright); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 1.25rem;
+        margin-top: 1.25rem;
+      }
+      @media (max-width: 680px) {
+        .grid { grid-template-columns: 1fr; }
+      }
+
+      .preview-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 230px;
+        background: var(--bg);
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+      .preview-box img {
+        width: 100%;
+        height: 100%;
+        max-height: 320px;
+        object-fit: cover;
+        display: block;
+      }
+      .placeholder {
+        color: var(--muted);
+        font-size: 0.88rem;
+        padding: 1rem;
+        text-align: center;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 0.28rem 0.72rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .badge.healthy { background: var(--ok-bg); color: var(--ok-text); border: 1px solid rgba(34, 197, 126, 0.35); }
+      .badge.disease_detected { background: var(--err-bg); color: var(--err-text); border: 1px solid rgba(239, 68, 68, 0.35); }
+      .badge.uncertain_retake_photo { background: var(--warn-bg); color: var(--warn-text); border: 1px solid rgba(245, 158, 11, 0.35); }
+
+      .pred-title {
+        margin: 0.7rem 0 0.2rem;
+        font-size: 1.32rem;
+        line-height: 1.25;
+      }
+      .pred-sub {
+        margin: 0 0 1rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .bar-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+      }
+      .bar-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        margin-bottom: 0.25rem;
+        gap: 0.5rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-track {
+        height: 8px;
+        background: var(--card-elev);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 999px;
+        transition: width 0.25s ease;
+      }
+      .bar-fill.muted { background: #3f5b4e; }
+
+      .error-box {
+        background: var(--err-bg);
+        color: var(--err-text);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        padding: 0.85rem 1rem;
+        border-radius: 10px;
+        font-size: 0.9rem;
+      }
+
+      details {
+        margin-top: 1rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      details summary { cursor: pointer; }
+      pre {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: #b8d4c6;
+        padding: 0.75rem;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin-top: 0.5rem;
+      }
+
+      footer {
+        margin-top: 1.25rem;
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <h1>Plant Leaf Disease Triage</h1>
+          <p>MobileNetV2 · 15 Bell Pepper, Potato &amp; Tomato Classes</p>
+        </div>
+        <div class="status-pill" id="statusPill">
+          <span class="dot"></span>
+          <span id="statusText">Checking API...</span>
+        </div>
+      </header>
+
+      <div class="card">
+        <div class="api-bar">
+          <input id="apiInput" type="url" value="http://127.0.0.1:8000" aria-label="Backend API URL" />
+          <button id="pingBtn" type="button">Ping /health</button>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <strong>Drop a leaf image here, or click to browse</strong>
+          <span id="fileName">Supports JPG, PNG, WEBP</span>
+          <input id="fileInput" type="file" accept="image/*" />
+        </label>
+
+        <div class="actions">
+          <button id="predictBtn" type="button" disabled>Analyze Leaf</button>
+          <button id="clearBtn" type="button">Clear</button>
+        </div>
+
+        <div class="grid" id="outputGrid" hidden>
+          <div class="preview-box" id="preview">
+            <span class="placeholder">Image preview</span>
+          </div>
+          <div id="resultPanel">
+            <span class="placeholder">Click "Analyze Leaf" to run triage.</span>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        95.18% Test Accuracy · 0.9454 Macro F1 · FastAPI + Keras 3
+      </footer>
+    </div>
+
+    <script>
+      const apiInput = document.getElementById("apiInput");
+      const pingBtn = document.getElementById("pingBtn");
+      const statusPill = document.getElementById("statusPill");
+      const statusTextEl = document.getElementById("statusText");
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("fileInput");
+      const fileNameEl = document.getElementById("fileName");
+      const predictBtn = document.getElementById("predictBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const outputGrid = document.getElementById("outputGrid");
+      const preview = document.getElementById("preview");
+      const resultPanel = document.getElementById("resultPanel");
+
+      let selectedFile = null;
+      let previewUrl = null;
+
+      const getApiBase = () => apiInput.value.trim().replace(/\/+$/, "");
+
+      function setApiStatus(state, label) {
+        statusPill.className = `status-pill ${state}`;
+        statusTextEl.textContent = label;
+      }
+
+      async function checkHealth() {
+        const base = getApiBase();
+        if (!base) return setApiStatus("offline", "No API URL");
+        setApiStatus("waking", "Waking / checking...");
+        try {
+          const res = await fetch(`${base}/health`, { cache: "no-store" });
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          setApiStatus("online", `Online (${data.num_classes ?? 15} classes)`);
+        } catch {
+          setApiStatus("offline", "API unreachable");
+        }
+      }
+
+      pingBtn.addEventListener("click", checkHealth);
+      apiInput.addEventListener("change", checkHealth);
+
+      function formatLabel(raw) {
+        return raw.replace(/___/g, " — ").replace(/__/g, " ").replace(/_/g, " ");
+      }
+
+      function statusLabel(status) {
+        if (status === "healthy") return "Healthy Leaf";
+        if (status === "disease_detected") return "Disease Detected";
+        return "Uncertain — Retake Photo";
+      }
+
+      function setFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          resultPanel.innerHTML = `<div class="error-box">Please select a valid image file.</div>`;
+          outputGrid.hidden = false;
+          return;
+        }
+        selectedFile = file;
+        fileNameEl.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        predictBtn.disabled = false;
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        preview.innerHTML = `<img src="${previewUrl}" alt="Selected leaf preview" />`;
+        resultPanel.innerHTML = `<span class="placeholder">Ready. Click "Analyze Leaf" to run triage.</span>`;
+        outputGrid.hidden = false;
+      }
+
+      fileInput.addEventListener("change", (e) => setFile(e.target.files[0]));
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        setFile(e.dataTransfer.files[0]);
+      });
+
+      clearBtn.addEventListener("click", () => {
+        selectedFile = null;
+        fileInput.value = "";
+        fileNameEl.textContent = "Supports JPG, PNG, WEBP";
+        predictBtn.disabled = true;
+        outputGrid.hidden = true;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+      });
+
+      predictBtn.addEventListener("click", async () => {
+        if (!selectedFile) return;
+
+        predictBtn.disabled = true;
+        predictBtn.textContent = "Analyzing...";
+        resultPanel.innerHTML = `<span class="placeholder">Running inference (Render free tier may cold-start)...</span>`;
+
+        try {
+          const formData = new FormData();
+          formData.append("file", selectedFile);
+
+          const res = await fetch(`${getApiBase()}/predict`, { method: "POST", body: formData });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Prediction failed.");
+
+          setApiStatus("online", "Online");
+
+          const bars = data.top_3
+            .map((item, idx) => {
+              const pct = (item.confidence * 100).toFixed(2);
+              return `
+                <div>
+                  <div class="bar-head">
+                    <span>${formatLabel(item.class_name)}</span>
+                    <strong>${pct}%</strong>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill ${idx === 0 ? "" : "muted"}" style="width: ${Math.max(item.confidence * 100, 1)}%"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          resultPanel.innerHTML = `
+            <span class="badge ${data.triage_status}">${statusLabel(data.triage_status)}</span>
+            <h2 class="pred-title">${formatLabel(data.prediction)}</h2>
+            <p class="pred-sub">Confidence: ${(data.confidence * 100).toFixed(2)}%</p>
+            <div class="bar-list">${bars}</div>
+            <details>
+              <summary>Raw JSON response</summary>
+              <pre>${JSON.stringify(data, null, 2)}</pre>
+            </details>
+          `;
+        } catch (err) {
+          setApiStatus("offline", "API unreachable");
+          resultPanel.innerHTML = `<div class="error-box"><strong>Error:</strong> ${err.message}</div>`;
+        } finally {
+          predictBtn.disabled = false;
+          predictBtn.textContent = "Analyze Leaf";
+        }
+      });
+
+      checkHealth();
+    </script>
+  </body>
+</html>
